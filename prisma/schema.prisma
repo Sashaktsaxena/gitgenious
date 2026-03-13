@@ -1,0 +1,94 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+model User {
+  id    String  @id @default(cuid())
+  email String  @unique
+  projects Project[]
+}
+
+model Project {
+  id         String     @id @default(cuid())
+  name       String
+  githubUrl  String
+  createdAt  DateTime   @default(now())
+  ownerId    String?
+  owner      User?      @relation(fields: [ownerId], references: [id])
+  commits    ProjectCommit[]
+  documents  Document[]
+  qas        QA[]
+  meetings   Meeting[]
+}
+
+model ProjectCommit {
+  id          String   @id @default(cuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sha         String
+  message     String
+  summary     String
+  author      String
+  avatarUrl   String?
+  committedAt DateTime?
+  url         String
+  additions   Int      @default(0)
+  deletions   Int      @default(0)
+  changedFiles String[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([projectId, sha])
+  @@index([projectId, committedAt])
+}
+
+model Document {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  path      String
+  sha       String
+  chunks    Chunk[]
+  @@unique([projectId, path])
+}
+
+model Chunk {
+  id         String   @id @default(cuid())
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  idx        Int
+  content    String
+  // pgvector embedding (Unsupported type). Index created via SQL migration.
+  embedding  Unsupported("vector")
+  @@unique([documentId, idx])
+}
+
+model QA {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  question  String
+  answer    String
+  createdAt DateTime @default(now())
+}
+
+model Meeting {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title     String
+  transcript String
+  createdAt  DateTime @default(now())
+}
