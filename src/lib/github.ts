@@ -230,12 +230,15 @@ export async function getRepoTree(owner: string, repo: string, ref?: string) {
     {
       owner,
       repo,
-      recursive: 1,
+      recursive: "1",
       tree_sha: `heads/${branch}`,
     },
   );
   const files = (res.data.tree ?? []).filter(
-    (entry): entry is RepoTreeEntry => entry.type === "blob",
+    (entry) =>
+      entry.type === "blob" &&
+      typeof entry.path === "string" &&
+      typeof entry.sha === "string",
   );
   return files.map(({ path, sha, size }) => ({ path, sha, size }));
 }
