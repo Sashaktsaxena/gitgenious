@@ -1,20 +1,33 @@
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { ingestProjectRepo } from "@/lib/rag";
+import { TopRightAuth } from "@/components/top-right-auth";
+import { CreateProjectActions } from "@/components/create-project-actions";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-export default function NewProjectPage() {
+export default async function NewProjectPage() {
+  const { userId } = await auth();
+  if (!userId) {
+    redirect("/sign-in");
+  }
+
   async function action(formData: FormData) {
     "use server";
+    const { userId: currentUserId } = await auth();
+    if (!currentUserId) {
+      redirect("/sign-in");
+    }
     const name = String(formData.get("name") ?? "").trim();
     const githubUrl = String(formData.get("githubUrl") ?? "").trim();
     if (!name || !githubUrl) return;
-    const project = await prisma.project.create({ data: { name, githubUrl } });
+    const project = await prisma.project.create({
+      data: { name, githubUrl, clerkUserId: currentUserId },
+    });
     // Start ingestion in background so the form returns quickly
     setTimeout(() => {
       ingestProjectRepo(project.id, project.githubUrl).catch((e) =>
@@ -24,14 +37,21 @@ export default function NewProjectPage() {
     redirect(`/projects/${project.id}`);
   }
   return (
-    <div className="p-6 min-h-screen gradient-bg">
-      <div className="max-w-xl">
-        <Card className="p-6 glass-card hover-rise">
-          <div className="flex items-center justify-between mb-3">
+    <div className="min-h-screen gradient-bg flex flex-col">
+      <div className="flex items-center justify-between px-6 py-4 animate-fade-in">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-zinc-900">New Project</h1>
+          <p className="text-sm text-zinc-500 mt-0.5">Connect a GitHub repository</p>
+        </div>
+        <TopRightAuth />
+      </div>
+      <div className="flex flex-1 items-start justify-start px-6 pb-10">
+        <Card className="w-full max-w-xl p-6 glass-card hover-rise animate-fade-in-up stagger-1">
+          <div className="flex items-center justify-between mb-4">
             <div className="font-semibold text-lg">Create Project</div>
             <Badge className="pulse-ring">New</Badge>
           </div>
-          <div className="text-sm text-muted-foreground mb-4">
+          <div className="text-sm text-muted-foreground mb-5">
             Link your GitHub repository to start ingesting code and ask
             questions with context.
           </div>
@@ -51,14 +71,7 @@ export default function NewProjectPage() {
                 search, and generate commit-by-commit change summaries.
               </div>
             </div>
-            <div className="flex items-center gap-3">
-              <Button type="submit" className="btn-shine">
-                Create Project
-              </Button>
-              <Button variant="outline" className="hover-rise">
-                Cancel
-              </Button>
-            </div>
+            <CreateProjectActions />
           </form>
         </Card>
       </div>

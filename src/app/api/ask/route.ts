@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
+import { auth } from "@clerk/nextjs/server";
 import { askRepo } from "@/lib/ai";
 
 export async function POST(req: Request) {
   try {
+    const { userId } = await auth();
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const { owner, repo, question } = await req.json();
     if (!owner || !repo || !question) {
       return NextResponse.json(

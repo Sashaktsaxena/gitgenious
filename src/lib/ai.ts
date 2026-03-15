@@ -41,3 +41,25 @@ export async function askRepo(question: string, owner: string, repo: string) {
   });
   return (res as any).text ?? "";
 }
+
+export async function summarizeMeetingTranscript(transcriptText: string) {
+  if (!apiKey || !transcriptText.trim()) {
+    return "";
+  }
+
+  const prompt = [
+    "You are GitGenius.",
+    "Summarize this meeting transcript in 4-6 concise bullet points.",
+    "Then provide an 'Action Items' section with owners if mentioned.",
+    "Keep it short and practical.",
+    "",
+    "Transcript:",
+    transcriptText,
+  ].join("\n");
+
+  const res = await genAI.models.generateContent({
+    model: "gemini-3-flash-preview",
+    contents: prompt,
+  });
+  return ((res as any).text ?? "").trim();
+}

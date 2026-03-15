@@ -1,11 +1,12 @@
 import { Sidebar } from "@/components/sidebar";
+import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { getRepoCommits, parseRepoUrl, type RepoCommit } from "@/lib/github";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { QAClient } from "@/components/qa-client";
 import { ProjectDashboard } from "@/components/project-dashboard";
+import { TopRightAuth } from "@/components/top-right-auth";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 
@@ -14,15 +15,23 @@ export default async function ProjectPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const { userId } = await auth();
+  if (!userId) {
+    redirect("/sign-in");
+  }
+
   const { id } = await params;
   // Guard against bad routes with missing params
   if (!id) {
     redirect("/");
   }
   const projects = await prisma.project.findMany({
+    where: { clerkUserId: userId },
     orderBy: { createdAt: "desc" },
   });
-  const project = await prisma.project.findUnique({ where: { id } });
+  const project = await prisma.project.findFirst({
+    where: { id, clerkUserId: userId },
+  });
   if (!project) {
     redirect("/");
   }
@@ -52,44 +61,58 @@ export default async function ProjectPage({
     } catch {}
   }
   return (
-    <div className="flex min-h-screen bg-zinc-50 dark:bg-black">
+    <div className="flex min-h-screen gradient-bg dark:bg-black">
       <Sidebar projects={projects.map((p) => ({ id: p.id, name: p.name }))} />
-      <main className="flex-1 p-6 space-y-4">
-        <Card className="p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-sm text-zinc-500">
-                This project is linked to
+      <main className="flex-1 p-6 space-y-5 overflow-auto">
+        {/* Header */}
+        <div className="flex items-center justify-between animate-fade-in">
+          <div>
+            <h1 className="text-xl font-bold tracking-tight text-zinc-900">{project.name}</h1>
+            <p className="text-sm text-zinc-500 mt-0.5">Project overview &amp; commit history</p>
+          </div>
+          <TopRightAuth />
+        </div>
+
+        {/* Repo card */}
+        <Card className="p-4 glass-card hover-rise animate-fade-in-up stagger-1">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-white text-xs font-bold">
+                GH
               </div>
-              <a
-                href={project.githubUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="text-blue-600 hover:underline"
-              >
-                {project.githubUrl}
-              </a>
+              <div className="min-w-0">
+                <div className="text-xs text-zinc-500 mb-0.5">Linked repository</div>
+                <a
+                  href={project.githubUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline transition-colors truncate block"
+                >
+                  {project.githubUrl}
+                </a>
+              </div>
             </div>
-            <form action={ingestAction.bind(null, project.id)}>
-              <Button variant="secondary" type="submit">
-                Ingest Repo
-              </Button>
-            </form>
+            <div className="flex items-center gap-2 shrink-0">
+              <form action={ingestAction.bind(null, project.id)}>
+                <Button variant="secondary" type="submit" className="hover-rise">
+                  Ingest Repo
+                </Button>
+              </form>
+            </div>
           </div>
         </Card>
 
-        <ProjectDashboard commits={commits} />
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card className="p-4 md:col-span-2 space-y-2">
-            <div className="font-semibold">Ask a question</div>
-            <QAClient projectId={project.id} />
-          </Card>
-          <Card className="p-4">
-            <div className="font-semibold mb-2">Create a new meeting</div>
-            <MeetingForm projectId={project.id} />
-          </Card>
+        <div className="animate-fade-in-up stagger-2">
+          <ProjectDashboard commits={commits} />
         </div>
+
+        <Card className="p-5 space-y-3 glass-card hover-rise animate-fade-in-up stagger-3">
+          <div className="flex items-center gap-2">
+            <div className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+            <div className="font-semibold text-sm">Ask a question</div>
+          </div>
+          <QAClient projectId={project.id} />
+        </Card>
       </main>
     </div>
   );
@@ -100,35 +123,12 @@ async function ingestAction(projectId: string) {
   const h = await headers();
   const host = h.get("host");
   const proto = h.get("x-forwarded-proto") ?? "http";
+  const cookie = h.get("cookie") ?? "";
   const base = host ? `${proto}://${host}` : "";
-  await fetch(`${base}/api/projects/${projectId}/ingest`, { method: "POST" });
+  await fetch(`${base}/api/projects/${projectId}/ingest`, {
+    method: "POST",
+    headers: cookie ? { cookie } : undefined,
+  });
 }
 
-function MeetingForm({ projectId }: { projectId: string }) {
-  async function action(formData: FormData) {
-    "use server";
-    const title = String(formData.get("title") ?? "").trim();
-    const audioUrl = String(formData.get("audioUrl") ?? "").trim();
-    if (!title || !audioUrl) return;
-    const h = await headers();
-    const host = h.get("host");
-    const proto = h.get("x-forwarded-proto") ?? "http";
-    const base = host ? `${proto}://${host}` : "";
-    const res = await fetch(`${base}/api/projects/${projectId}/meetings`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, audioUrl }),
-    });
-    return await res.json();
-  }
 
-  return (
-    <form action={action} className="space-y-2">
-      <Input name="title" placeholder="Meeting title" />
-      <Input name="audioUrl" placeholder="Audio URL (mp3/wav)" />
-      <Button type="submit" variant="secondary">
-        Upload Meeting
-      </Button>
-    </form>
-  );
-}

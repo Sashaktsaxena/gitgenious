@@ -15,16 +15,30 @@ RAG-powered GitHub project assistant. Link a repository, ingest code, ask questi
 ```
 DATABASE_URL=postgresql://user:password@host/db?sslmode=require
 GITHUB_TOKEN=ghp_...
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
+CLERK_SECRET_KEY=sk_test_...
 ```
 
-3. Install deps and generate Prisma client:
+3. In Clerk Dashboard, enable authentication methods:
+
+- `Email address` (magic link or OTP)
+- `Google` OAuth
+
+4. Set Clerk redirect URLs (recommended):
+
+- Sign-in URL: `/sign-in`
+- Sign-up URL: `/sign-up`
+- After sign-in URL: `/`
+- After sign-up URL: `/`
+
+5. Install deps and generate Prisma client:
 
 ```
 npm install
 npm run db:generate
 ```
 
-4. Apply schema and migration:
+6. Apply schema and migration:
 
 ```
 npm run db:migrate

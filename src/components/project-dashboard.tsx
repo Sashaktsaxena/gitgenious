@@ -20,16 +20,17 @@ export function ProjectDashboard({ commits }: ProjectDashboardProps) {
   return (
     <section className="space-y-4">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <MetricCard label="Total commits" value={String(commits.length)} />
-        <MetricCard label="Developers" value={String(contributors.length)} />
+        <MetricCard label="Total commits" value={String(commits.length)} delay={0} />
+        <MetricCard label="Developers" value={String(contributors.length)} delay={1} />
         <MetricCard
           label="Latest activity"
           value={latestCommit?.date ? formatDate(latestCommit.date) : "No activity"}
+          delay={2}
         />
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(320px,1fr)]">
-        <Card className="p-4">
+        <Card className="p-4 glass-card">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold">All commits</h2>
@@ -41,14 +42,14 @@ export function ProjectDashboard({ commits }: ProjectDashboardProps) {
           </div>
 
           {commits.length ? (
-            <ul className="max-h-[42rem] space-y-3 overflow-y-auto pr-2">
+            <ul className="max-h-[42rem] space-y-2 overflow-y-auto pr-2 styled-scroll">
               {commits.map((commit) => {
                 const [title, ...details] = commit.message.split("\n");
 
                 return (
                   <li
                     key={commit.sha}
-                    className="flex items-start gap-3 rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3"
+                    className="commit-item flex items-start gap-3 rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3"
                   >
                     <Avatar name={commit.author} avatarUrl={commit.avatarUrl} />
                     <div className="min-w-0 flex-1 space-y-1">
@@ -127,7 +128,7 @@ export function ProjectDashboard({ commits }: ProjectDashboardProps) {
           )}
         </Card>
 
-        <Card className="p-4">
+        <Card className="p-4 glass-card">
           <div className="mb-4">
             <h2 className="text-lg font-semibold">Contributor chart</h2>
             <p className="text-sm text-zinc-500">
@@ -136,7 +137,7 @@ export function ProjectDashboard({ commits }: ProjectDashboardProps) {
           </div>
 
           {contributors.length ? (
-            <div className="max-h-[42rem] space-y-4 overflow-y-auto pr-1">
+            <div className="max-h-[42rem] space-y-4 overflow-y-auto pr-1 styled-scroll">
               {contributors.map((contributor) => {
                 const width = `${(contributor.commits / topContributorCount) * 100}%`;
 
@@ -161,10 +162,10 @@ export function ProjectDashboard({ commits }: ProjectDashboardProps) {
                       </div>
                       <Badge variant="secondary">{contributor.commits}</Badge>
                     </div>
-                    <div className="h-3 overflow-hidden rounded-full bg-zinc-100">
+                    <div className="h-2.5 overflow-hidden rounded-full bg-zinc-100">
                       <div
-                        className="h-full rounded-full bg-linear-to-r from-sky-500 via-cyan-500 to-emerald-500"
-                        style={{ width }}
+                        className="bar-animated h-full rounded-full bg-gradient-to-r from-sky-500 via-cyan-400 to-emerald-500"
+                        style={{ "--bar-width": width } as React.CSSProperties}
                       />
                     </div>
                   </div>
@@ -182,11 +183,12 @@ export function ProjectDashboard({ commits }: ProjectDashboardProps) {
   );
 }
 
-function MetricCard({ label, value }: { label: string; value: string }) {
+function MetricCard({ label, value, delay }: { label: string; value: string; delay: number }) {
+  const stagger = ["stagger-1", "stagger-2", "stagger-3"][delay] ?? "";
   return (
-    <Card className="gap-2 p-4">
-      <div className="text-sm text-zinc-500">{label}</div>
-      <div className="text-2xl font-semibold tracking-tight text-zinc-950">
+    <Card className={`gap-1 p-5 glass-card hover-rise animate-fade-in-up ${stagger}`}>
+      <div className="text-xs font-medium uppercase tracking-wide text-zinc-400">{label}</div>
+      <div className="animate-number-pop text-3xl font-bold tracking-tight text-zinc-950">
         {value}
       </div>
     </Card>
@@ -207,13 +209,13 @@ function Avatar({
         alt={name}
         width={40}
         height={40}
-        className="h-10 w-10 rounded-full border border-zinc-200 object-cover"
+        className="h-9 w-9 rounded-full border border-zinc-200 object-cover shadow-sm"
       />
     );
   }
 
   return (
-    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-900 text-sm font-semibold text-white">
+    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-zinc-700 to-zinc-900 text-sm font-semibold text-white shadow-sm">
       {getInitials(name)}
     </div>
   );

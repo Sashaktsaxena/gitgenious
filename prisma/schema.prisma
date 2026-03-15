@@ -25,12 +25,15 @@ model Project {
   name       String
   githubUrl  String
   createdAt  DateTime   @default(now())
+  clerkUserId String?
   ownerId    String?
   owner      User?      @relation(fields: [ownerId], references: [id])
   commits    ProjectCommit[]
   documents  Document[]
   qas        QA[]
   meetings   Meeting[]
+
+  @@index([clerkUserId, createdAt])
 }
 
 model ProjectCommit {
@@ -90,5 +93,6 @@ model Meeting {
   project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   title     String
   transcript String
+  summary   String?
   createdAt  DateTime @default(now())
 }
